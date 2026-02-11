@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CPS MASTER ULTIMATE</title>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, query, orderBy, limit, onSnapshot }
+from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+/* 🔥 BURAYA KENDİ FİREBASE CONFIGİNİ KOY 🔥 */
+const firebaseConfig = {
+  apiKey: "BURAYA",
+  authDomain: "BURAYA",
+  projectId: "BURAYA",
+  storageBucket: "BURAYA",
+  messagingSenderId: "BURAYA",
+  appId: "BURAYA"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+
+window.saveScore = async function(name, score){
+  if(score > 25) return; // 🔐 Hile koruması (25 üstü kabul etmez)
+
+  await addDoc(collection(db, "leaderboard"), {
+    name: name,
+    score: parseFloat(score),
+    created: Date.now()
+  });
+}
+
+window.listenLeaderboard = function(){
+  const q = query(collection(db, "leaderboard"), orderBy("score","desc"), limit(10));
+
+  onSnapshot(q,(snapshot)=>{
+    let html="";
+    let i=1;
+    snapshot.forEach(doc=>{
+      const d=doc.data();
+      html+=`#${i} ${d.name} - ${d.score} CPS<br>`;
+      i++;
+    });
+    document.getElementById("leaderboard").innerHTML=html;
+  });
+}
+</script>
+
+<style>
+body{
+margin:0;
+font-family:Arial;
+background:#0f0f0f;
+color:#00ffcc;
+text-align:center;
+}
+
+h1{text-shadow:0 0 15px #00ffcc;}
+
+#game{
+width:360px;
+height:360px;
+margin:20px auto;
+background:#111;
+border:2px solid #00ffcc;
+border-radius:20px;
+display:flex;
+align-items:center;
+justify-content:center;
+font-size:22px;
+cursor:pointer;
+}
+
+button,select,input{
+padding:8px 12px;
+margin:5px;
+background:black;
+color:#00ffcc;
+border:1px solid #00ffcc;
+border-radius:8px;
+}
+
+canvas{
+background:#111;
+border:1px solid #00ffcc;
+margin-top:10px;
+}
+</style>
+</head>
+
+<body onload="listenLeaderboard()">
+
+<h1>🔥 CPS MASTER ULTIMATE 🌍</h1>
+
+<input id="playerName" placeholder="İsmin" maxlength="12">
+
+<br>
+
+Süre:
+<select id="time">
+<option value="1">1</option>
+<option value="2">2</option>
+<option value="5" selected>5</option>
+<option value="10">10</option>
+<option value="15">15</option>
+</select>
+
+<button onclick="start()">Başlat</button>
+
+<div id="game">TIKLA / SPACE</div>
+
+<p>Tıklama: <span id="clicks">0</span></p>
+<p>Kalan Süre: <span id="timeLeft">0</span></p>
+<p>Ortalama CPS: <span id="avg">0</span></p>
+<p>Rank: <span id="rank">-</span></p>
+
+<canvas id="chart" width="340" height="150"></canvas>
+
+<h2>🏆 CANLI DÜNYA TOP 10</h2>
+<div id="leaderboard"></div>
+
+<script>
+let clicks=0, intervalClicks=0, time=0, timer;
+
+let chart=new Chart(document.getElementById("chart"),{
+type:'line',
+data:{labels:[],datasets:[{label:'CPS',data:[],borderColor:'#00ffcc'}]},
+options:{responsive:false,scales:{y:{beginAtZero:true}}}
+});
+
+document.getElementById("game").onclick=register;
+document.addEventListener("keydown",e=>{
+if(e.code==="Space") register();
+});
+
+function register(){
+if(time>0){
+clicks++;
+intervalClicks++;
+document.getElementById("clicks").textContent=clicks;
+}
+}
+
+function start(){
+let name=document.getElementById("playerName").value.trim();
+if(!name){ alert("İsim gir!"); return; }
+
+clicks=0; intervalClicks=0;
+chart.data.labels=[]; chart.data.datasets[0].data=[]; chart.update();
+
+time=parseInt(document.getElementById("time").value);
+document.getElementById("timeLeft").textContent=time;
+document.getElementById("clicks").textContent=0;
+
+timer=setInterval(()=>{
+chart.data.labels.push(chart.data.labels.length+1);
+chart.data.datasets[0].data.push(intervalClicks);
+chart.update();
+intervalClicks=0;
+
+time--;
+document.getElementById("timeLeft").textContent=time;
+
+if(time<=0){
+clearInterval(timer);
+finish(name);
+}
+},1000);
+}
+
+function finish(name){
+let total=parseInt(document.getElementById("time").value);
+let avg=(clicks/total).toFixed(2);
+document.getElementById("avg").textContent=avg;
+
+setRank(avg);
+saveScore(name, parseFloat(avg));
+}
+
+function setRank(score){
+let r="Noob";
+if(score>=5) r="Normal";
+if(score>=8) r="Pro";
+if(score>=12) r="Ultra";
+if(score>=16) r="God";
+if(score>=20) r="Legend";
+document.getElementById("rank").textContent=r;
+}
+</script>
+
+</body>
+</html>
